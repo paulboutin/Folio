@@ -1,3 +1,5 @@
+<!-- Target development for contributions. Only development → main release promotions go to main. -->
+
 ## What changed and why?
 
 <!-- Link the related issue if there is one. -->

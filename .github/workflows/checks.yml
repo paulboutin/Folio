@@ -1,0 +1,72 @@
+name: Checks
+on:
+  pull_request:
+    branches: [development, main]
+  workflow_dispatch:
+  push:
+    branches: [development]
+    paths:
+      - 'Proofreading/**'
+      - 'Tools/proof.sh'
+      - '.github/workflows/checks.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: checks-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  policy:
+    name: Branch policy
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Accept only promotions from this repository's development branch into main
+        if: github.base_ref == 'main' && (github.head_ref != 'development' || github.event.pull_request.head.repo.full_name != github.repository)
+        run: |
+          echo "::error::Please target development. Only this repository's development branch can be promoted to main."
+          exit 1
+      - run: echo "Branch policy passed."
+
+  build:
+    needs: policy
+    name: ${{ matrix.name }}
+    runs-on: macos-26
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Mac build and tests
+            platform: macOS
+            proof: macOS
+          - name: iOS simulator build
+            platform: iOS
+            proof: simulator
+    env:
+      UNIVERSAL: '0'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Identify build tools
+        id: tools
+        run: |
+          xcodebuild -version
+          rustc --version
+          echo "id=$( (rustc --version; xcodebuild -version) | shasum -a 256 | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: checker
+        with:
+          path: Proofreading/FolioProof.xcframework
+          key: proof-${{ matrix.proof }}-${{ steps.tools.outputs.id }}-${{ hashFiles('Proofreading/Cargo.*', 'Proofreading/include/**', 'Proofreading/src/**', 'Tools/proof.sh') }}
+      - name: Build the offline checker
+        if: steps.checker.outputs.cache-hit != 'true'
+        run: Tools/proof.sh "${{ matrix.proof }}"
+      - name: Build the app
+        run: Tools/build.sh "${{ matrix.platform }}"
+      - name: Run Mac tests
+        if: matrix.platform == 'macOS'
+        run: swift test -j 2
