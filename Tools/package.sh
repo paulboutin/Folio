@@ -4,7 +4,10 @@ cd "$(dirname "$0")/.."
 app=".build/Xcode/Build/Products/Release/Folio.app"
 out=".build/release"
 codesign --verify --deep --strict "$app"
-xcrun lipo -verify_arch arm64 x86_64 "$app/Contents/MacOS/Folio"
+archs=$(xcrun lipo -archs "$app/Contents/MacOS/Folio")
+for arch in arm64 x86_64; do
+    [[ " $archs " == *" $arch "* ]] || { echo "Missing $arch slice" >&2; exit 1; }
+done
 cmp Proofreading/Notices.txt "$app/Contents/Resources/Notices.txt"
 if LC_ALL=C grep -aFq '/Users/' "$app/Contents/MacOS/Folio"; then
     echo "A build directory appears in the executable. Rebuild the checker with Tools/proof.sh." >&2
