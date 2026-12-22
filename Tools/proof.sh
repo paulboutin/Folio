@@ -4,15 +4,20 @@ cd "$(dirname "$0")/../Proofreading"
 # Rebuild the local Swift/Xcode dependency. The app has no Rust toolchain dependency at runtime.
 platform=${1:-all}
 case "$platform" in
-    macOS|all) ;;
-    *) echo "Usage: Tools/proof.sh [macOS|all]" >&2; exit 2 ;;
+    macOS|simulator|all) ;;
+    *) echo "Usage: Tools/proof.sh [macOS|simulator|all]" >&2; exit 2 ;;
 esac
-targets=(aarch64-apple-darwin)
-if [[ "${UNIVERSAL:-1}" == 1 ]]; then targets+=(x86_64-apple-darwin); fi
-if [[ "$platform" == all ]]; then
-    targets+=(aarch64-apple-ios-sim aarch64-apple-ios)
-    if [[ "${UNIVERSAL:-1}" == 1 ]]; then targets+=(x86_64-apple-ios); fi
+mac=(aarch64-apple-darwin)
+sim=(aarch64-apple-ios-sim)
+if [[ "${UNIVERSAL:-1}" == 1 ]]; then
+    mac+=(x86_64-apple-darwin)
+    sim+=(x86_64-apple-ios)
 fi
+case "$platform" in
+    macOS) targets=("${mac[@]}") ;;
+    simulator) targets=("${sim[@]}") ;;
+    all) targets=("${mac[@]}" "${sim[@]}" aarch64-apple-ios) ;;
+esac
 # Keep local directories out of the shipped library's diagnostic messages.
 flags=${CARGO_ENCODED_RUSTFLAGS:-${RUSTFLAGS:-}}
 if [[ -z "${CARGO_ENCODED_RUSTFLAGS:-}" ]]; then flags=${flags// /$'\x1f'}; fi
@@ -30,20 +35,18 @@ pack() {
     for arch in "$@"; do inputs+=("target/$arch/release/$library"); done
     xcrun lipo -create "${inputs[@]}" -output "target/$platform/$library"
 }
-if [[ "${UNIVERSAL:-1}" == 1 ]]; then
-    pack mac aarch64-apple-darwin x86_64-apple-darwin
-else
-    pack mac aarch64-apple-darwin
+libraries=()
+if [[ "$platform" != simulator ]]; then
+    pack mac "${mac[@]}"
+    libraries+=(-library "target/mac/$library" -headers include)
 fi
-libraries=(-library "target/mac/$library" -headers include)
+if [[ "$platform" != macOS ]]; then
+    pack sim "${sim[@]}"
+    libraries+=(-library "target/sim/$library" -headers include)
+fi
 if [[ "$platform" == all ]]; then
     pack device aarch64-apple-ios
-    if [[ "${UNIVERSAL:-1}" == 1 ]]; then
-        pack sim aarch64-apple-ios-sim x86_64-apple-ios
-    else
-        pack sim aarch64-apple-ios-sim
-    fi
-    libraries+=(-library "target/device/$library" -headers include -library "target/sim/$library" -headers include)
+    libraries+=(-library "target/device/$library" -headers include)
 fi
 stage=$(mktemp -d "$PWD/target/package.XXXXXXXX")
 xcodebuild -create-xcframework "${libraries[@]}" -output "$stage/FolioProof.xcframework"
