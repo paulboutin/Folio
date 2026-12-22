@@ -1,0 +1,4 @@
+module FolioProof {
+    header "FolioProof.h"
+    export *
+}

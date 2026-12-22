@@ -1,0 +1,13 @@
+#!/bin/bash
+set -eo pipefail
+cd "$(dirname "$0")/.."
+mkdir -p .build
+if [[ ! -d Proofreading/FolioProof.xcframework ]]; then
+    echo "Build the native checker first with Tools/proof.sh (or Tools/proof.sh macOS for Mac only)." >&2
+    exit 1
+fi
+platform=${1:-macOS}
+dest="platform=macOS"
+if [[ "$platform" == iOS ]]; then dest="generic/platform=iOS Simulator"; fi
+xcodebuild -scheme Folio -configuration "${2:-Debug}" -destination "$dest" -derivedDataPath .build/Xcode build > ".build/$platform.log" 2>&1 || { grep -E 'warning:|error:|Undefined symbols' ".build/$platform.log" | head -45; exit 1; }
+grep -E 'warning:|SUCCEEDED' ".build/$platform.log" | tail -15
