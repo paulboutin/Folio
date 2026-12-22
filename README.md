@@ -62,7 +62,7 @@ The Xcode project supports iOS and iPadOS 18 or later. The downloadable disk ima
 
 ## Get involved
 
-[Report a bug or suggest a feature](https://github.com/paulboutin/Folio/issues/new/choose) or [browse open issues](https://github.com/paulboutin/Folio/issues). Small fixes, documentation improvements, and pull requests are welcome. The [contributing guide](CONTRIBUTING.md) covers setup and testing.
+[Report a bug or suggest a feature](https://github.com/paulboutin/Folio/issues/new/choose) or [browse open issues](https://github.com/paulboutin/Folio/issues). Small fixes, documentation improvements, and pull requests are welcome. Start from **development** and open your pull request against **development**. Maintainers promote tested changes to **main** for releases. The [contributing guide](CONTRIBUTING.md) covers setup and testing.
 
 ## License
 
